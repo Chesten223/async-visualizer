@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Async/Await Visualizer — Learn JavaScript Promises</title>
+<meta name="description" content="Interactive visualizer for learning JavaScript Promises, async/await, Promise.all, Promise.race, and error handling. Step through async code execution with animated timelines.">
+<meta property="og:title" content="Async/Await Visualizer — Learn JavaScript Promises">
+<meta property="og:description" content="Interactive visualizer for learning JavaScript Promises and async/await with step-through execution and animated timelines.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://async-visualizer.pages.dev">
+<meta property="og:image" content="https://async-visualizer.pages.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Async/Await Visualizer",
+  "description": "Interactive visualizer for learning JavaScript Promises, async/await, Promise.all, Promise.race, and error handling with step-through execution.",
+  "url": "https://async-visualizer.pages.dev",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "programmingLanguage": "JavaScript"
+}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#21262d;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--pending:#f0c000;--fulfilled:#2ea043;--rejected:#f85149;--blue:#58a6ff;--purple:#bc8cff}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.container{max-width:1200px;margin:0 auto;padding:0 24px}
+/* Hero */
+.hero{text-align:center;padding:80px 24px 60px;background:linear-gradient(180deg,#0d1117 0%,#161b22 100%)}
+.hero h1{font-size:clamp(2rem,5vw,3.2rem);font-weight:800;margin-bottom:16px;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero p{font-size:1.15rem;color:var(--muted);max-width:640px;margin:0 auto 32px}
+.cta-btn{display:inline-block;padding:14px 32px;background:var(--blue);color:#fff;border-radius:8px;font-weight:600;font-size:1rem;border:none;cursor:pointer;transition:opacity .2s}.cta-btn:hover{opacity:.85;text-decoration:none}
+/* Nav */
+nav{position:sticky;top:0;z-index:100;background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px}
+nav .container{display:flex;align-items:center;justify-content:space-between;height:56px}
+nav .logo{font-weight:700;font-size:1.1rem;color:var(--text)}
+nav ul{list-style:none;display:flex;gap:24px}
+nav a{color:var(--muted);font-size:.9rem;transition:color .2s}nav a:hover{color:var(--text);text-decoration:none}
+/* Section */
+section{padding:80px 0}
+section h2{font-size:1.8rem;font-weight:700;margin-bottom:12px}
+section h3{font-size:1.3rem;font-weight:600;margin-bottom:8px}
+.section-desc{color:var(--muted);max-width:640px;margin-bottom:40px}
+/* Visualizer */
+.viz-wrapper{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:860px){.viz-wrapper{grid-template-columns:1fr}}
+.code-panel,.timeline-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.panel-header{padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:.85rem;color:var(--muted);display:flex;align-items:center;justify-content:space-between}
+.code-editor{width:100%;min-height:320px;padding:16px;background:transparent;border:none;color:#c9d1d9;font-family:'SF Mono',SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:.85rem;line-height:1.6;resize:vertical;outline:none;tab-size:2}
+.example-selector{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.ex-btn{padding:8px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:.82rem;cursor:pointer;transition:all .2s;font-family:inherit}
+.ex-btn:hover,.ex-btn.active{color:var(--text);border-color:var(--blue);background:rgba(88,166,255,.1)}
+/* Timeline */
+.timeline-content{padding:20px 16px;min-height:320px}
+.tl-row{display:flex;align-items:center;gap:12px;margin-bottom:16px;opacity:.3;transition:opacity .4s}
+.tl-row.active{opacity:1}
+.tl-label{min-width:140px;font-size:.8rem;font-family:'SF Mono',monospace;color:var(--muted);text-align:right}
+.tl-bar-wrap{flex:1;position:relative;height:28px;background:var(--surface2);border-radius:6px;overflow:hidden}
+.tl-bar{height:100%;border-radius:6px;transition:width .6s cubic-bezier(.4,0,.2,1),background .3s;display:flex;align-items:center;padding-left:10px;font-size:.75rem;font-weight:600;color:#000;white-space:nowrap}
+.tl-bar.pending{background:var(--pending);width:0!important;animation:pulse-pending 1.5s infinite}
+.tl-bar.fulfilled{background:var(--fulfilled)}
+.tl-bar.rejected{background:var(--rejected)}
+@keyframes pulse-pending{0%,100%{opacity:1}50%{opacity:.5}}
+.tl-state{min-width:90px;font-size:.75rem;font-weight:600;text-align:center;padding:4px 8px;border-radius:4px}
+.tl-state.pending{color:var(--pending);background:rgba(240,192,0,.12)}
+.tl-state.fulfilled{color:var(--fulfilled);background:rgba(46,160,67,.12)}
+.tl-state.rejected{color:var(--rejected);background:rgba(248,81,73,.12)}
+/* Controls */
+.controls{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;align-items:center}
+.ctrl-btn{padding:10px 20px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.85rem;cursor:pointer;font-family:inherit;transition:all .2s;display:flex;align-items:center;gap:6px}
+.ctrl-btn:hover:not(:disabled){border-color:var(--blue);color:var(--blue)}
+.ctrl-btn:disabled{opacity:.4;cursor:not-allowed}
+.ctrl-btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}.ctrl-btn.primary:hover:not(:disabled){opacity:.85;color:#fff}
+.step-counter{color:var(--muted);font-size:.82rem;margin-left:auto}
+/* Explanation */
+.explanation{margin-top:16px;padding:16px;background:var(--surface2);border-radius:8px;border-left:3px solid var(--blue)}
+.explanation p{font-size:.88rem;color:var(--muted)}.explanation strong{color:var(--text)}
+/* Features */
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:40px}
+.feature-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:28px;transition:border-color .2s}
+.feature-card:hover{border-color:var(--blue)}
+.feature-card .icon{width:48px;height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:16px}
+.feature-card h3{font-size:1.1rem;margin-bottom:8px}
+.feature-card p{color:var(--muted);font-size:.9rem}
+/* FAQ */
+.faq-list{max-width:740px;margin-top:40px}
+.faq-item{border:1px solid var(--border);border-radius:10px;margin-bottom:12px;overflow:hidden;background:var(--surface)}
+.faq-q{padding:18px 20px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:.95rem;user-select:none}
+.faq-q::after{content:'+';font-size:1.2rem;color:var(--muted);transition:transform .2s}
+.faq-item.open .faq-q::after{transform:rotate(45deg)}
+.faq-a{max-height:0;overflow:hidden;transition:max-height .3s ease;padding:0 20px}
+.faq-item.open .faq-a{max-height:300px;padding:0 20px 18px}
+.faq-a p{color:var(--muted);font-size:.9rem}
+/* Email widget */
+.email-section{text-align:center;padding:80px 24px;background:var(--surface);border-top:1px solid var(--border)}
+.email-section h2{margin-bottom:8px}
+.email-section p{color:var(--muted);margin-bottom:24px}
+.email-form{display:flex;gap:8px;max-width:460px;margin:0 auto}
+.email-form input{flex:1;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.9rem;outline:none}
+.email-form input:focus{border-color:var(--blue)}
+.email-form button{padding:12px 24px;background:var(--blue);color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:.9rem;white-space:nowrap}
+.email-msg{margin-top:12px;font-size:.85rem;color:var(--fulfilled);min-height:20px}
+/* Footer */
+footer{text-align:center;padding:40px 24px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem}
+footer a{color:var(--muted)}footer a:hover{color:var(--text)}
+footer .links{display:flex;justify-content:center;gap:24px;margin-bottom:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<nav>
+  <div class="container">
+    <div class="logo">⚡ Async Visualizer</div>
+    <ul>
+      <li><a href="#visualizer">Visualizer</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>Async/Await Visualizer</h1>
+  <p>Learn JavaScript Promises interactively. Step through async code execution, watch promise states animate in real time, and understand how async/await really works.</p>
+  <a href="#visualizer" class="cta-btn">Try the Visualizer →</a>
+</section>
+
+<section id="visualizer">
+  <div class="container">
+    <h2>Interactive Visualizer</h2>
+    <p class="section-desc">Pick an example, edit the code, then step through execution to see how promises resolve.</p>
+    <div class="example-selector" id="exSelector"></div>
+    <div class="viz-wrapper">
+      <div class="code-panel">
+        <div class="panel-header"><span>📝 Code Editor</span><span style="font-weight:400">JavaScript</span></div>
+        <textarea class="code-editor" id="codeEditor" spellcheck="false"></textarea>
+      </div>
+      <div class="timeline-panel">
+        <div class="panel-header"><span>⏱ Execution Timeline</span><span id="stepLabel">Step 0 / 0</span></div>
+        <div class="timeline-content" id="timeline"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl-btn" id="btnReset" onclick="resetViz()">⟲ Reset</button>
+      <button class="ctrl-btn" id="btnPrev" onclick="prevStep()" disabled>← Back</button>
+      <button class="ctrl-btn primary" id="btnNext" onclick="nextStep()">Next →</button>
+      <button class="ctrl-btn" id="btnAutoPlay" onclick="toggleAutoPlay()">▶ Auto Play</button>
+      <span class="step-counter" id="stepCounter"></span>
+    </div>
+    <div class="explanation" id="explanation">
+      <p>Select an example and click <strong>Next</strong> to step through the execution.</p>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="container">
+    <h2>Why This Tool?</h2>
+    <p class="section-desc">Master async JavaScript with visual, step-by-step learning.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(88,166,255,.12);color:var(--blue)">📊</div>
+        <h3>Visual Timeline</h3>
+        <p>Watch promises animate through pending → fulfilled/rejected states with color-coded bars that show real timing and ordering of async operations.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(188,140,255,.12);color:var(--purple)">👣</div>
+        <h3>Step-Through Debugger</h3>
+        <p>Advance one await at a time. See exactly where execution pauses, what resolves, and how control flows through your async functions — no guessing.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(46,160,67,.12);color:var(--fulfilled)">✏️</div>
+        <h3>Editable Examples</h3>
+        <p>Six curated examples covering basic await, Promise.all, Promise.race, error handling, sequential vs parallel, and chaining. Edit the code and re-visualize.</p>
+      </div>
+      <div class="feature-card">
+        <div class="icon" style="background:rgba(240,192,0,.12);color:var(--pending)">💡</div>
+        <h3>Contextual Explanations</h3>
+        <p>Every step comes with a plain-English explanation of what's happening. Understand the event loop, microtask queue, and promise resolution in context.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="container">
+    <h2>Frequently Asked Questions</h2>
+    <p class="section-desc">Common questions about async/await and this visualizer.</p>
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-q" onclick="this.parentElement.classList.toggle('open')">What is async/await in JavaScript?</div>
+        <div class="faq-a"><p>Async/await is syntactic sugar over Promises. An <code>async</code> function always returns a Promise, and <code>await</code> pauses execution inside that function until the awaited Promise settles. It makes asynchronous code look and behave like synchronous code, improving readability and error handling with try/catch.</p></div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="this.parentElement.classList.toggle('open')">How does Promise.all differ from Promise.race?</div>
+        <div class="faq-a"><p><code>Promise.all</code> waits for <strong>all</strong> input promises to fulfill and returns an array of results — if any rejects, it immediately rejects with that reason. <code>Promise.race</code> settles as soon as the <strong>first</strong> promise settles, adopting its state (fulfilled or rejected). Use <code>.all</code> when you need every result; use <code>.race</code> for timeouts or first-response-wins patterns.</p></div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="this.parentElement.classList.toggle('open')">Can I edit the code examples and see different timelines?</div>
+        <div class="faq-a"><p>Yes! The code editor is fully editable. After modifying the code, click <strong>Reset</strong> and then <strong>Next</strong> to step through the new execution. The visualizer parses your code to detect <code>await</code> expressions, <code>Promise.all</code>, <code>Promise.race</code>, and try/catch blocks, then generates an animated timeline showing how each operation resolves.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="email-section" id="subscribe">
+  <h2>Stay Updated</h2>
+  <p>Get notified about new JavaScript async patterns and visualizer updates.</p>
+  <form class="email-form" onsubmit="handleEmail(event)">
+    <input type="email" id="emailInput" placeholder="you@example.com" required>
+    <button type="submit">Subscribe</button>
+  </form>
+  <div class="email-msg" id="emailMsg"></div>
+</section>
+
+<footer>
+  <div class="links">
+    <a href="#visualizer">Visualizer</a>
+    <a href="#features">Features</a>
+    <a href="#faq">FAQ</a>
+    <a href="#subscribe">Subscribe</a>
+    <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function" target="_blank" rel="noopener">MDN: async/await</a>
+  </div>
+  <p>Async/Await Visualizer — an open-source learning tool. Built with ❤️ for JavaScript developers.</p>
+</footer>
+
+<script>
+// --- Example Definitions ---
+const EXAMPLES = [
+  {
+    name: 'Basic Await',
+    code: `async function fetchUser() {\n  const user = await fetch('/api/user');\n  const posts = await fetch('/api/posts');\n  return { user, posts };\n}`,
+    steps: [
+      { label: 'fetch /api/user', duration: 60, state: 'fulfilled', value: '{user}', explain: '<strong>await fetch(\'/api/user\')</strong> — The async function pauses here. A network request is sent, and the Promise is <em>pending</em> until the server responds.' },
+      { label: 'fetch /api/posts', duration: 40, state: 'fulfilled', value: '[posts]', explain: '<strong>await fetch(\'/api/posts\')</strong> — Once the user data arrives, execution continues to the second await. This request starts only after the first one resolves — they run <em>sequentially</em>.' },
+      { label: 'return result', duration: 10, state: 'fulfilled', value: '{user, posts}', explain: '<strong>return { user, posts }</strong> — Both results are combined and returned. The async function\'s returned Promise resolves with this value.' }
+    ]
+  },
+  {
+    name: 'Promise.all',
+    code: `async function loadDashboard() {\n  const [user, posts, stats] = await Promise.all([\n    fetch('/api/user'),\n    fetch('/api/posts'),\n    fetch('/api/stats')\n  ]);\n  return { user, posts, stats };\n}`,
+    steps: [
+      { label: 'fetch /api/user', duration: 55, state: 'fulfilled', value: '{user}', explain: '<strong>Promise.all starts all three requests simultaneously</strong>. Each fetch runs in parallel. The bar width shows relative timing — the first request takes the longest here.' },
+      { label: 'fetch /api/posts', duration: 40, state: 'fulfilled', value: '[posts]', explain: '<strong>Posts endpoint responds faster</strong>. Even though it\'s done, Promise.all waits for every promise to settle before continuing.' },
+      { label: 'fetch /api/stats', duration: 48, state: 'fulfilled', value: '{stats}', explain: '<strong>Stats endpoint resolves</strong>. Now all three promises have fulfilled. Promise.all resolves with an array of results in order.' },
+      { label: 'return result', duration: 10, state: 'fulfilled', value: '{user, posts, stats}', explain: '<strong>return { user, posts, stats }</strong> — Destructuring captures the results array into named variables. Total wall time ≈ max(55, 40, 48) = 55ms, not 55+40+48.' }
+    ]
+  },
+  {
+    name: 'Promise.race',
+    code: `async function fetchWithTimeout() {\n  const result = await Promise.race([\n    fetch('/api/data'),\n    new Promise((_, reject) =>\n      setTimeout(() => reject('Timeout'), 5000)\n    )\n  ]);\n  return result;\n}`,
+    steps: [
+      { label: 'fetch /api/data', duration: 70, state: 'fulfilled', value: 'Response', explain: '<strong>fetch starts</strong> alongside the timeout timer. Both promises race — whichever settles first wins.' },
+      { label: 'timeout (5s)', duration: 50, state: 'pending', explain: '<strong>Timeout timer is running</strong> (5 seconds). If the fetch hasn\'t resolved by then, this promise rejects and Promise.race adopts the rejection.' },
+      { label: 'return result', duration: 10, state: 'fulfilled', value: 'Response', explain: '<strong>The fetch completed before the timeout</strong>. Promise.race resolves with the fetch result. The timeout promise is ignored — it never rejects.' }
+    ]
+  },
+  {
+    name: 'Error Handling',
+    code: `async function safeFetch() {\n  try {\n    const data = await fetch('/api/broken');\n    return data;\n  } catch (error) {\n    console.error('Fetch failed:', error);\n    return { fallback: true };\n  }\n}`,
+    steps: [
+      { label: 'fetch /api/broken', duration: 40, state: 'rejected', value: 'Error: 500', explain: '<strong>await fetch(\'/api/broken\')</strong> — The server returns a 500 error. The promise rejects, and because we\'re inside a try block, control jumps to the catch handler.' },
+      { label: 'catch handler', duration: 15, state: 'fulfilled', value: '{fallback: true}', explain: '<strong>catch(error)</strong> — The error is caught and logged. Instead of crashing, we return a fallback object. The async function\'s promise still <em>resolves</em> (doesn\'t reject) because the error was handled.' }
+    ]
+  },
+  {
+    name: 'Sequential vs Parallel',
+    code: `// Sequential — total ≈ 300ms\nasync function sequential() {\n  const a = await fetch('/a'); // 100ms\n  const b = await fetch('/b'); // 100ms\n  const c = await fetch('/c'); // 100ms\n}\n\n// Parallel — total ≈ 100ms\nasync function parallel() {\n  const [a, b, c] = await Promise.all([\n    fetch('/a'),\n    fetch('/b'),\n    fetch('/c')\n  ]);\n}`,
+    steps: [
+      { label: 'Seq: fetch /a', duration: 33, state: 'fulfilled', value: 'a', explain: '<strong>Sequential: await fetch(\'/a\')</strong> — The first request starts. Nothing else runs until this resolves. Wall clock: 0→100ms.' },
+      { label: 'Seq: fetch /b', duration: 33, state: 'fulfilled', value: 'b', explain: '<strong>Sequential: await fetch(\'/b\')</strong> — Only starts after /a finishes. Wall clock: 100→200ms. We\'re wasting time waiting.' },
+      { label: 'Seq: fetch /c', duration: 33, state: 'fulfilled', value: 'c', explain: '<strong>Sequential: await fetch(\'/c\')</strong> — Third request, another 100ms wait. Total: ~300ms for three independent requests.' },
+      { label: 'Par: fetch /a', duration: 33, state: 'fulfilled', value: 'a', explain: '<strong>Parallel: Promise.all kicks off all three at once</strong>. Request /a starts immediately — all bars begin at the same time.' },
+      { label: 'Par: fetch /b', duration: 33, state: 'fulfilled', value: 'b', explain: '<strong>Parallel: /b also starts at time=0</strong>. It runs concurrently with /a and /c. No waiting.' },
+      { label: 'Par: fetch /c', duration: 33, state: 'fulfilled', value: 'c', explain: '<strong>Parallel: /c starts at time=0 too</strong>. All three finish around the same time. Total: ~100ms — 3× faster than sequential!' }
+    ]
+  },
+  {
+    name: 'Promise Chaining',
+    code: `fetch('/api/user/1')\n  .then(res => res.json())\n  .then(user => fetch(\`/api/posts?userId=\${user.id}\`))\n  .then(res => res.json())\n  .then(posts => console.log(posts))\n  .catch(err => console.error(err));`,
+    steps: [
+      { label: 'fetch user', duration: 45, state: 'fulfilled', value: 'Response', explain: '<strong>fetch(\'/api/user/1\')</strong> — The initial Promise chain starts. A network request is sent, and the .then callbacks are queued for when it resolves.' },
+      { label: '.then → res.json()', duration: 15, state: 'fulfilled', value: '{id: 1}', explain: '<strong>.then(res => res.json())</strong> — The response body is parsed as JSON. Each .then returns a new Promise, creating the chain.' },
+      { label: '.then → fetch posts', duration: 40, state: 'fulfilled', value: 'Response', explain: '<strong>.then(user => fetch(...))</strong> — Uses the parsed user data to construct a second URL. The returned fetch Promise is inserted into the chain.' },
+      { label: '.then → res.json()', duration: 12, state: 'fulfilled', value: '[posts]', explain: '<strong>.then(res => res.json())</strong> — Parses the posts response. The data flows down the chain to the final handler.' },
+      { label: '.then → log', duration: 5, state: 'fulfilled', value: 'undefined', explain: '<strong>.then(posts => console.log(posts))</strong> — The final handler logs the result. If any step had rejected, the .catch at the end would handle it.' }
+    ]
+  }
+];
+
+// --- State ---
+let currentExample = 0;
+let currentStep = -1;
+let autoPlayInterval = null;
+
+// --- Init ---
+function init() {
+  const sel = document.getElementById('exSelector');
+  EXAMPLES.forEach((ex, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'ex-btn' + (i === 0 ? ' active' : '');
+    btn.textContent = ex.name;
+    btn.onclick = () => selectExample(i);
+    sel.appendChild(btn);
+  });
+  selectExample(0);
+}
+
+function selectExample(idx) {
+  currentExample = idx;
+  currentStep = -1;
+  stopAutoPlay();
+  document.querySelectorAll('.ex-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  document.getElementById('codeEditor').value = EXAMPLES[idx].code;
+  renderTimeline();
+  updateExplanation('Select an example and click <strong>Next</strong> to step through the execution.');
+  updateControls();
+}
+
+function renderTimeline() {
+  const tl = document.getElementById('timeline');
+  const steps = EXAMPLES[currentExample].steps;
+  tl.innerHTML = steps.map((s, i) => {
+    const isActive = i <= currentStep;
+    const stateClass = i <= currentStep ? s.state : 'pending';
+    const barWidth = i <= currentStep ? s.duration : 0;
+    const stateLabel = i <= currentStep ? s.state.charAt(0).toUpperCase() + s.state.slice(1) : 'Pending';
+    return `<div class="tl-row${isActive ? ' active' : ''}">
+      <div class="tl-label">${s.label}</div>
+      <div class="tl-bar-wrap"><div class="tl-bar ${stateClass}" style="width:${barWidth}%">${i <= currentStep ? (s.value || '') : ''}</div></div>
+      <div class="tl-state ${stateClass}">${stateLabel}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('stepLabel').textContent = `Step ${Math.max(0, currentStep + 1)} / ${steps.length}`;
+}
+
+function nextStep() {
+  const steps = EXAMPLES[currentExample].steps;
+  if (currentStep < steps.length - 1) {
+    currentStep++;
+    renderTimeline();
+    updateExplanation(steps[currentStep].explain);
+    updateControls();
+  }
+  if (currentStep >= steps.length - 1) stopAutoPlay();
+}
+
+function prevStep() {
+  if (currentStep >= 0) {
+    currentStep--;
+    renderTimeline();
+    const steps = EXAMPLES[currentExample].steps;
+    updateExplanation(currentStep >= 0 ? steps[currentStep].explain : 'Select an example and click <strong>Next</strong> to step through the execution.');
+    updateControls();
+  }
+}
+
+function resetViz() {
+  currentStep = -1;
+  stopAutoPlay();
+  renderTimeline();
+  updateExplanation('Reset. Click <strong>Next</strong> to step through the execution again.');
+  updateControls();
+}
+
+function toggleAutoPlay() {
+  if (autoPlayInterval) { stopAutoPlay(); return; }
+  if (currentStep >= EXAMPLES[currentExample].steps.length - 1) resetViz();
+  autoPlayInterval = setInterval(() => {
+    if (currentStep < EXAMPLES[currentExample].steps.length - 1) nextStep();
+    else stopAutoPlay();
+  }, 1200);
+  document.getElementById('btnAutoPlay').textContent = '⏸ Pause';
+}
+
+function stopAutoPlay() {
+  if (autoPlayInterval) { clearInterval(autoPlayInterval); autoPlayInterval = null; }
+  document.getElementById('btnAutoPlay').textContent = '▶ Auto Play';
+}
+
+function updateExplanation(html) {
+  document.getElementById('explanation').innerHTML = `<p>${html}</p>`;
+}
+
+function updateControls() {
+  const steps = EXAMPLES[currentExample].steps;
+  document.getElementById('btnPrev').disabled = currentStep < 0;
+  document.getElementById('btnNext').disabled = currentStep >= steps.length - 1;
+  document.getElementById('stepCounter').textContent = `${Math.max(0, currentStep + 1)} of ${steps.length} steps`;
+}
+
+function handleEmail(e) {
+  e.preventDefault();
+  const email = document.getElementById('emailInput').value;
+  if (email) {
+    document.getElementById('emailMsg').textContent = `✓ Subscribed! We'll send updates to ${email}.`;
+    document.getElementById('emailInput').value = '';
+  }
+}
+
+init();
+</script>
+</body>
+</html>

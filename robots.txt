@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://async-visualizer.pages.dev/sitemap.xml
